@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GestureDoc - Gesture to Document</title>
+<link rel="stylesheet" href="/static/style.css?v=3.4">
+</head>
+<body>
+<header>
+  <div><h1>GestureDoc</h1><p>AI-powered hand gesture recognition and intelligent document generation</p></div>
+  <span id="status" class="status">Ready. Start the camera to begin.</span>
+</header>
+<main>
+  <section class="card cam">
+    <div class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="bar-row"><div class="bar"><div id="bar-fill"></div></div></div>
+    <div class="chips">
+      <span class="chip" id="hand">No hand</span>
+      <span class="chip" id="pred">-</span>
+      <span class="chip" id="fps">0 FPS</span>
+      <span class="chip" id="fingers" title="Fingers seen as up: T=thumb I=index M=middle R=ring P=pinky (R:/L: = right/left hand)">-</span>
+      <span class="chip" id="motion" title="Movement of the pointing finger: still, moving, or a circle">-</span>
+    </div>
+    <p class="hint"><span class="dot right"></span>right hand <span class="dot left"></span>left hand. Show one hand to write words, both hands to give commands. Point and draw a circle in the air for the moving gestures (orange trail). Hold still for normal gestures.</p>
+    <button id="btn-camera" class="primary">Start camera</button>
+    <progress id="rec-progress" value="0" max="100" hidden></progress>
+  </section>
+
+  <section class="card panel">
+    <nav class="tabs">
+      <button class="tab active" data-tab="data">1. Gestures &amp; data</button>
+      <button class="tab" data-tab="train">2. Train</button>
+      <button class="tab" data-tab="compose">3. Compose &amp; PDF</button>
+    </nav>
+
+    <div id="tab-data" class="tabpane active">
+      <table>
+        <thead><tr><th>Gesture / hand shape</th><th>Type</th><th>Output</th><th>Samples</th><th></th></tr></thead>
+        <tbody id="gesture-rows"></tbody>
+      </table>
+      <form id="add-form" class="row">
+        <input id="g-label" placeholder="label (e.g. water)" pattern="[A-Za-z0-9_\-]+" required maxlength="30">
+        <select id="g-kind" title="word = writes a word; letter = spells one letter (letters join into a word); command = controls the document">
+          <option value="word">word</option><option value="letter">letter</option><option value="command">command</option></select>
+        <input id="g-value" placeholder="text to write (e.g. Water)" maxlength="60">
+        <select id="g-command" hidden>
+          <option>heading</option><option>bullet</option><option>newline</option><option>space</option>
+          <option>undo</option><option>clear</option><option>speak</option><option>generate</option>
+        </select>
+        <button class="primary">Add gesture</button>
+      </form>
+      <p class="hint"><b>Built-in</b> gestures work straight away (Compose tab, mode "Built-in gestures"), no recording needed. To use your own gestures, or to make the built-in ones fit your hand better, pick "Record" on a gesture, hold that hand shape (one or both hands) in front of the camera and keep it steady while about 100 samples are captured. Use at least 10 samples per gesture (100 or more is better), vary the hand distance and angle slightly, then train and switch to mode "My trained model".</p>
+      <button id="btn-reset-g" class="sm ghost">Reset to default gestures</button>
+    </div>
+
+    <div id="tab-train" class="tabpane">
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="chk-public" checked> Include public dataset</label>
+        <button id="btn-train" class="primary">Train model</button>
+        <button id="btn-eval">Test built-in gestures on public dataset</button>
+        <button id="btn-eval-motion">Test moving gestures (circles)</button>
+      </div>
+      <p class="hint" id="dataset-info"></p>
+      <div id="metrics"></div>
+    </div>
+
+    <div id="tab-compose" class="tabpane">
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="chk-recognize"> Recognise gestures</label>
+        <label class="inline"><input type="checkbox" id="chk-speak"> Speak words</label>
+        <label class="inline" title="Draw capital letters in the air with only your index finger"><input type="checkbox" id="chk-air"> Air writing</label>
+        <label class="inline">Mode
+          <select id="mode">
+            <option value="builtin">Built-in gestures (no training)</option>
+            <option value="model">My trained model</option>
+          </select></label>
+      </div>
+      <p class="hint"><b>Air writing:</b> tick it, point with only your index finger (middle finger down) and draw a capital letter in the air, big and slowly. Lower your finger or move your hand away for 1 second to finish the letter; about 2 seconds more adds a space. Letters join into words (R, A, V, I = Ravi). Unsure letters are flagged: click them to fix.</p>
+      <div class="row">
+        <label class="inline">Confidence <input type="range" id="thr" min="50" max="99" value="80"><b id="thr-v">80%</b></label>
+        <label class="inline">Hold <input type="range" id="hold" min="3" max="20" value="8"><b id="hold-v">8</b></label>
+      </div>
+      <div class="row">
+        <input id="doc-title" value="My Gesture Document" placeholder="Document title">
+        <input id="doc-author" placeholder="Author (optional)">
+        <label class="inline">Language <select id="lang" title="Language of the document, PDF and speech"><option value="en">English</option></select></label>
+      </div>
+      <div class="row">
+        <label class="inline">Template <select id="tpl" title="Start from a ready-made layout; your words are written into one section at a time"><option value="">No template</option></select></label>
+        <button id="btn-next-sec" class="sm" hidden>Next section &#9654;</button>
+      </div>
+      <p class="hint" id="tpl-info"></p>
+      <div id="palette" class="palette"></div>
+      <h3>Recognised tokens</h3>
+      <div id="token-list" class="tokens"></div>
+      <p class="hint" id="review-info"></p>
+      <h3>Document preview</h3>
+      <div id="preview" class="preview"></div>
+      <div id="editor" class="preview" hidden></div>
+      <div class="row">
+        <button id="btn-edit" title="Retype lines, change heading / paragraph / bullet, move or delete lines">Edit document</button>
+        <button id="btn-undo">Undo</button><button id="btn-clear" title="Start a new document">New / clear</button>
+        <button id="btn-speak-doc">Speak document</button>
+        <button id="btn-txt">Save as text</button>
+        <button id="btn-pdf" class="primary">Generate PDF</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/static/app.js?v=3.4"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Netlify serves the website files; the Python server runs on Render (see DEPLOY.md, step 3).
+# BEFORE deploying on Netlify, replace YOUR-RENDER-NAME below with the name in your Render address.
+
+[build]
+  publish = "frontend"
+
+# server requests go to Render
+[[redirects]]
+  from = "/api/*"
+  to = "https://YOUR-RENDER-NAME.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# the page asks for /static/..., the files are in the frontend folder itself
+[[redirects]]
+  from = "/static/*"
+  to = "/:splat"
+  status = 200
